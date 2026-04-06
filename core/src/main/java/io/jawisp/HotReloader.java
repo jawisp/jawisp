@@ -48,6 +48,7 @@ public class HotReloader {
     /**
      * Constructor to initialize HotReloader with configuration and server instances.
      *
+     * @param config The configuration object
      * @param server The HTTP server instance
      */
     public HotReloader(HttpServer server) {

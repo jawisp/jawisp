@@ -12,8 +12,7 @@ import java.util.Optional;
 import java.util.Properties;
 
 /**
- * Singleton class to read properties from a configuration file like
- * {@code application.properties}.
+ * Singleton class to read properties from a configuration file like {@code application.properties}.
  * The properties can be accessed using a dot-separated path.
  * 
  * @author Taras Chornyi
@@ -21,7 +20,7 @@ import java.util.Properties;
  */
 public final class PropertyReader {
 
-    /**
+     /**
      * Constant representing the configuration property for the server port.
      */
     public static final String CONFIG_SERVER_PORT = "jawisp.config.server.port";
@@ -51,6 +50,16 @@ public final class PropertyReader {
     private PropertyReader(Node root, String path) {
         this.root = root;
         this.path = path;
+    }
+
+    /**
+     * Get singleton instance (loads {@code application.properties} from classpath).
+     * Thread-safe lazy initialization.
+     *
+     * @return Singleton instance of PropertyReader
+     */
+    public static PropertyReader getInstance() {
+        return getInstance("application.properties");
     }
 
     /**
@@ -181,8 +190,7 @@ public final class PropertyReader {
     /**
      * Returns all direct children as map name -> PropertyReader.
      *
-     * @return A map of child nodes with their names and corresponding
-     *         PropertyReader instances
+     * @return A map of child nodes with their names and corresponding PropertyReader instances
      */
     public Map<String, PropertyReader> children() {
         Map<String, PropertyReader> result = new LinkedHashMap<>();
@@ -273,8 +281,7 @@ public final class PropertyReader {
      *
      * @param s String to parse
      * @return Boolean representation of the string
-     * @throws IllegalArgumentException if the string does not represent a valid
-     *                                  boolean value
+     * @throws IllegalArgumentException if the string does not represent a valid boolean value
      */
     private static Boolean parseBoolean(String s) {
         String v = s.toLowerCase(Locale.ROOT);
@@ -288,8 +295,7 @@ public final class PropertyReader {
     // ----- Value wrapper with orElse -----
 
     /**
-     * Class to wrap property values and provide methods like `orElse`, `orElseGet`,
-     * and `orElseThrow`.
+     * Class to wrap property values and provide methods like `orElse`, `orElseGet`, and `orElseThrow`.
      *
      * @param <T> Type of the wrapped value
      */
@@ -300,7 +306,7 @@ public final class PropertyReader {
         /**
          * Constructor to create a PropertyValue instance.
          *
-         * @param raw    Raw string representation of the property value
+         * @param raw Raw string representation of the property value
          * @param mapper Function to map the raw string to the desired type
          */
         PropertyValue(String raw,
@@ -312,8 +318,7 @@ public final class PropertyReader {
         /**
          * Convert the raw value to an Optional.
          *
-         * @return An Optional containing the mapped value or empty if raw is null or
-         *         mapping fails
+         * @return An Optional containing the mapped value or empty if raw is null or mapping fails
          */
         public Optional<T> asOptional() {
             if (raw == null) {

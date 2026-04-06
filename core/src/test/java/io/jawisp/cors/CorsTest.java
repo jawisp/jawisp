@@ -1,4 +1,4 @@
-package io.jawisp.config.cors;
+package io.jawisp.cors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

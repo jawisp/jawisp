@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -36,19 +35,19 @@ public class Config {
     private String contextPath;
 
     /**
-     * The name of the configuration property file.
-     */
-    private String propertyFile;
-
-    /**
      * The name of the template engine to be used.
      */
-    private String templateEngineName;
+    private TemplateEngine templateEngine;
 
     /**
      * A list of static resource paths.
      */
     private final List<String> staticResources = new ArrayList<>();
+
+    /**
+     * The name of the configuration property file.
+     */
+    private String propertyFile;
 
     /**
      * CORS settings.
@@ -61,7 +60,8 @@ public class Config {
     private final List<Route> routes = new ArrayList<>();
 
     /**
-     * Supplier to create a PropertyReader instance based on the current configuration.
+     * Supplier to create a PropertyReader instance based on the current
+     * configuration.
      */
     private final Supplier<PropertyReader> reader = () -> PropertyReader.getInstance(propertyFile());
 
@@ -97,15 +97,12 @@ public class Config {
     }
 
     /**
-     * Gets the server port. If not explicitly set, it will be retrieved from the configuration file.
+     * Gets the server port.
      *
      * @return the server port
      */
     public int port() {
-        return reader.get()
-                .get(PropertyReader.CONFIG_SERVER_PORT)
-                .asInt()
-                .orElse(port);
+        return port;
     }
 
     /**
@@ -167,7 +164,7 @@ public class Config {
      * @throws IllegalArgumentException if the specified plugin is not found
      */
     public Config templateEngine(String pluginName) {
-        this.templateEngineName = pluginName;
+        this.templateEngine = Plugin.create(pluginName);
         return this;
     }
 
@@ -177,15 +174,7 @@ public class Config {
      * @return the configured template engine or null
      */
     public TemplateEngine templateEngine() {
-        var engineName = reader.get()
-                .get(PropertyReader.CONFIG_TEMPLATE_ENGINE)
-                .asString()
-                .orElse(templateEngineName);
-
-        Optional<TemplateEngine> templateEngine = Optional.ofNullable(engineName)
-                .map(Plugin::create);
-
-        return templateEngine.orElse(null);
+        return templateEngine;
     }
 
     /**
@@ -213,21 +202,11 @@ public class Config {
     }
 
     /**
-     * Retrieves the list of static resource paths. If not explicitly set, it will be retrieved from the configuration file.
+     * Retrieves the list of static resource paths.
      *
      * @return a list of static resource paths
      */
     public List<String> staticResources() {
-        var paths = reader.get()
-                .get(PropertyReader.CONFIG_STATIC_RESOURCES)
-                .asString()
-                .orElse(null);
-
-        if (paths != null) {
-            staticResources.clear();
-            staticResources.addAll(Arrays.asList(paths.split(",")));
-        }
-
         return staticResources;
     }
 
@@ -236,7 +215,7 @@ public class Config {
      *
      * @param corsConsumer a consumer to configure the CORS settings
      * @return the current Config instance
-     *
+     * 
      * @since 1.0.18
      */
     public Config cors(Consumer<CorsSettingsBuilder> corsConsumer) {
@@ -250,7 +229,7 @@ public class Config {
      * Gets the CORS settings.
      *
      * @return the CORS settings
-     *
+     * 
      * @since 1.0.18
      */
     public CorsSettings cors() {
@@ -265,6 +244,32 @@ public class Config {
      */
     public Config propertyFile(String filename) {
         this.propertyFile = filename;
+
+        // server port
+        this.port = reader.get()
+                .get(PropertyReader.CONFIG_SERVER_PORT)
+                .asInt()
+                .orElse(port);
+
+        // render engine
+        var engineName = reader.get()
+                .get(PropertyReader.CONFIG_TEMPLATE_ENGINE)
+                .asString()
+                .orElse(null);
+        if (engineName != null) {
+            templateEngine = Plugin.create(engineName);
+        }
+
+        // static resources
+        var paths = reader.get()
+                .get(PropertyReader.CONFIG_STATIC_RESOURCES)
+                .asString()
+                .orElse(null);
+        if (paths != null) {
+             staticResources.clear();
+            staticResources.addAll(Arrays.asList(paths.split(",")));
+        }
+
         return this;
     }
 
@@ -276,4 +281,5 @@ public class Config {
     public String propertyFile() {
         return this.propertyFile;
     }
+
 }
