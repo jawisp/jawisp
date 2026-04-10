@@ -3,7 +3,9 @@ package io.jawisp.config;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -102,7 +104,10 @@ public class Config {
      * @return the server port
      */
     public int port() {
-        return port;
+        return reader.get()
+                .get(PropertyReader.CONFIG_SERVER_PORT)
+                .asInt()
+                .orElse(port);
     }
 
     /**
@@ -174,6 +179,15 @@ public class Config {
      * @return the configured template engine or null
      */
     public TemplateEngine templateEngine() {
+        if (templateEngine == null) {
+            var engineName = reader.get()
+                    .get(PropertyReader.CONFIG_TEMPLATE_ENGINE)
+                    .asString()
+                    .orElse(null);
+            if (engineName != null) {
+                templateEngine = Plugin.create(engineName);
+            }
+        }
         return templateEngine;
     }
 
@@ -207,6 +221,17 @@ public class Config {
      * @return a list of static resource paths
      */
     public List<String> staticResources() {
+        if (staticResources.size() == 0) {
+            var paths = reader.get()
+                    .get(PropertyReader.CONFIG_STATIC_RESOURCES)
+                    .asString()
+                    .orElse(null);
+            if (paths != null) {
+                staticResources.clear();
+                staticResources.addAll(Arrays.asList(paths.split(",")));
+            }
+        }
+
         return staticResources;
     }
 
@@ -244,32 +269,6 @@ public class Config {
      */
     public Config propertyFile(String filename) {
         this.propertyFile = filename;
-
-        // server port
-        this.port = reader.get()
-                .get(PropertyReader.CONFIG_SERVER_PORT)
-                .asInt()
-                .orElse(port);
-
-        // render engine
-        var engineName = reader.get()
-                .get(PropertyReader.CONFIG_TEMPLATE_ENGINE)
-                .asString()
-                .orElse(null);
-        if (engineName != null) {
-            templateEngine = Plugin.create(engineName);
-        }
-
-        // static resources
-        var paths = reader.get()
-                .get(PropertyReader.CONFIG_STATIC_RESOURCES)
-                .asString()
-                .orElse(null);
-        if (paths != null) {
-             staticResources.clear();
-            staticResources.addAll(Arrays.asList(paths.split(",")));
-        }
-
         return this;
     }
 
