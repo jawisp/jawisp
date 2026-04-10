@@ -12,6 +12,7 @@ import io.jawisp.config.cors.CorsSettingsBuilder;
 import io.jawisp.http.Route;
 import io.jawisp.http.Routes;
 import io.jawisp.plugin.Plugin;
+import io.jawisp.security.SecurityProvider;
 import io.jawisp.template.TemplateEngine;
 
 /**
@@ -43,6 +44,8 @@ public class Config {
      * A list of static resource paths.
      */
     private final List<String> staticResources = new ArrayList<>();
+
+    private final List<SecurityProvider> securityProviders = new ArrayList<>();
 
     /**
      * The name of the configuration property file.
@@ -277,6 +280,19 @@ public class Config {
      */
     public String propertyFile() {
         return this.propertyFile;
+    }
+
+    public Config securityProvider(String pluginName) {
+        SecurityProvider provider = Plugin.create(pluginName);
+        if (provider != null) {
+            securityProviders.add(provider);
+        }
+    
+        return this;
+    }
+
+    public List<SecurityProvider> securityProviders() {
+        return securityProviders;
     }
 
 }

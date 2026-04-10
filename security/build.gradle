@@ -1,0 +1,49 @@
+plugins {
+    id 'java-library'
+    id "com.vanniktech.maven.publish" version "0.36.0"
+}
+
+group = 'io.jawisp'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    // Use Maven Central for resolving dependencies.
+    mavenCentral()
+}
+
+dependencies {
+    implementation project(':plugin')
+
+    // Logback 
+    compileOnly 'ch.qos.logback:logback-classic:1.5.23'
+
+    implementation libs.slf4j.api
+
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.0")
+    testImplementation("org.junit.jupiter:junit-jupiter-params:5.11.0")
+    testImplementation("org.junit.jupiter:junit-jupiter-engine:5.11.0")
+
+    // JUnit Platform Launcher (if needed)
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    // Mockito for mocking
+    testImplementation 'org.mockito:mockito-core:5.20.0'
+    testImplementation 'org.mockito:mockito-junit-jupiter:5.20.0'
+
+    // test only
+    // testRuntimeOnly 'org.slf4j:slf4j-simple:2.0.16'
+    testRuntimeOnly 'ch.qos.logback:logback-classic:1.5.23'
+    testRuntimeOnly 'io.pebbletemplates:pebble:4.1.1'
+    testRuntimeOnly 'com.fasterxml.jackson.core:jackson-databind:2.21.1'
+}
+
+tasks.named('test') {
+    // Use JUnit Platform for unit tests.
+    useJUnitPlatform()
+}
+

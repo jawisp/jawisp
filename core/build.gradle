@@ -17,6 +17,8 @@ repositories {
 }
 
 dependencies {
+    implementation project(':plugin')
+
     implementation 'io.netty:netty-buffer:4.2.10.Final'
     implementation 'io.netty:netty-codec:4.2.10.Final'
     implementation 'io.netty:netty-codec-http:4.2.10.Final'
@@ -27,7 +29,10 @@ dependencies {
     // Optional Linux perf boost
     implementation 'io.netty:netty-transport-native-epoll:4.2.10.Final:linux-x86_64'
     // Jackson mapper 
-    compileOnly 'com.fasterxml.jackson.core:jackson-databind:2.21.1'
+    // compileOnly 'com.fasterxml.jackson.core:jackson-databind:2.21.1'
+
+    // Security providers
+    compileOnly project(':security')
 
     // Template engines
     compileOnly 'io.pebbletemplates:pebble:4.1.1'
@@ -37,6 +42,8 @@ dependencies {
     compileOnly 'ch.qos.logback:logback-classic:1.5.23'
 
     implementation libs.slf4j.api
+
+    testImplementation project(':security')
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.0")
     testImplementation("org.junit.jupiter:junit-jupiter-params:5.11.0")

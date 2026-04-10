@@ -1,0 +1,43 @@
+plugins {
+    id 'java-library'
+}
+
+group = 'io.jawisp'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    // Use Maven Central for resolving dependencies.
+    mavenCentral()
+}
+
+dependencies {    
+    implementation 'io.netty:netty-buffer:4.2.10.Final'
+    implementation 'io.netty:netty-codec:4.2.10.Final'
+    implementation 'io.netty:netty-codec-http:4.2.10.Final'
+    implementation 'io.netty:netty-common:4.2.10.Final'
+    implementation 'io.netty:netty-handler:4.2.10.Final'
+    implementation 'io.netty:netty-resolver:4.2.10.Final'
+    implementation 'io.netty:netty-transport:4.2.10.Final'
+
+    // Jackson mapper 
+    compileOnly 'com.fasterxml.jackson.core:jackson-databind:2.21.1'
+
+    // Logback 
+    compileOnly 'ch.qos.logback:logback-classic:1.5.23'
+
+    implementation libs.slf4j.api
+
+    // JUnit Platform Launcher (if needed)
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+    // Use JUnit Platform for unit tests.
+    useJUnitPlatform()
+}
+

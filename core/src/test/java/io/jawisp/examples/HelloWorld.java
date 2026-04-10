@@ -26,6 +26,7 @@ public class HelloWorld {
     public static void main(String[] args) {
         Jawisp.build(config -> config
                 .propertyFile("test.properties")
+                .securityProvider("github")
                 .routes(route -> route
                         .get("/", HelloWorld::homePage)
                         .path("/api/v1/users", api -> api

@@ -40,6 +40,9 @@ public class Jawisp {
 
         log.info("JAWISP v1.0.22 starting ...");
 
+        // Security providers
+        config.securityProviders().forEach(p -> log.info("Plugins: '{}' security provide", p));
+
         // Template engine logging
         var templateEngine = config.templateEngine();
         if (templateEngine != null) {
