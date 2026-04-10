@@ -19,6 +19,8 @@ repositories {
 dependencies {
     implementation project(':plugin')
 
+    implementation 'io.netty:netty-codec:4.2.10.Final'
+    implementation 'io.netty:netty-codec-http:4.2.10.Final'
     // Logback 
     compileOnly 'ch.qos.logback:logback-classic:1.5.23'
 
