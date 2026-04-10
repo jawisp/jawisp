@@ -4,7 +4,6 @@ plugins {
 }
 
 group = 'io.jawisp'
-version = '1.0.24'
 
 java {
     toolchain {
