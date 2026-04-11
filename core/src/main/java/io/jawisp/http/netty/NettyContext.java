@@ -16,6 +16,7 @@ import io.jawisp.json.JsonMapper;
 import io.jawisp.plugin.Plugin;
 import io.jawisp.template.TemplateEngine;
 import io.netty.buffer.ByteBuf;
+import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.http.DefaultHttpResponse;
 import io.netty.handler.codec.http.FullHttpRequest;
@@ -529,6 +530,16 @@ public class NettyContext implements Context {
                     "No renderer configured. You can configure one in config.usePlugin(...)");
         }
         html(templateEngine.render(template, model));
+    }
+
+    @Override
+    public ChannelFuture send() {
+        return ctx.writeAndFlush(response);
+    }
+
+    @Override
+    public void close() {
+        ctx.close();
     }
 
 }

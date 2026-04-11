@@ -69,7 +69,7 @@ public abstract class AbstractSecurityProvider implements SecurityProvider {
                 "&state=" + URLEncoder.encode(state, StandardCharsets.UTF_8);
 
         // Redirect to OAuth2 login
-        // HttpUtils.redirectTo(exchange, redirectUrl);
+        Utils.redirectTo(ctx, redirectUrl);
     }
 
     /**
@@ -260,7 +260,7 @@ public abstract class AbstractSecurityProvider implements SecurityProvider {
 
         if (!stateOption.isPresent() || !stateOption.get().equals(this.state)) {
             logger.error("No state provided");
-            // HttpUtils.sendResponse(exchange, "No state provided", 400);
+            // Utils.sendResponse(ctx, "No state provided", 400);
             return Optional.empty();
         }
 

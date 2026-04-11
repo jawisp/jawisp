@@ -4,6 +4,7 @@ import java.lang.reflect.Type;
 import java.util.Map;
 
 import io.jawisp.json.JsonMapper;
+import io.netty.channel.ChannelFuture;
 import io.netty.handler.codec.http.HttpRequest;
 import io.netty.handler.codec.http.HttpResponse;
 import io.netty.util.AsciiString;
@@ -34,6 +35,10 @@ public interface Context {
      */
     HttpResponse response();
 
+    ChannelFuture send();
+
+    void close();
+    
     /**
      * Gets the binary result of the HTTP response.
      *
