@@ -45,7 +45,7 @@ public class Utils {
                 }
             });
         } catch (Exception e) {
-            logger.error("Failed redirect to {}", location, e);
+            logger.error("Failed redirect to {}, {}", location, e);
         }
     }
 
