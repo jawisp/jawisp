@@ -1,5 +1,8 @@
 package io.jawisp.security;
 
+import static io.netty.handler.codec.http.HttpHeaderNames.COOKIE;
+import static io.netty.handler.codec.http.HttpHeaderNames.SET_COOKIE;
+
 import java.io.IOException;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
@@ -16,15 +19,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import io.jawisp.http.Context;
-import io.netty.handler.codec.http.cookie.DefaultCookie;
-import io.netty.handler.codec.http.cookie.ServerCookieDecoder;
-import io.netty.handler.codec.http.cookie.ServerCookieEncoder;
 import io.netty.handler.codec.http.HttpHeaderNames;
 import io.netty.handler.codec.http.cookie.Cookie;
-import io.netty.handler.codec.http.cookie.CookieHeaderNames.SameSite;
-
-import static io.netty.handler.codec.http.HttpHeaderNames.SET_COOKIE;
-import static io.netty.handler.codec.http.HttpHeaderNames.COOKIE;
+import io.netty.handler.codec.http.cookie.ServerCookieDecoder;
 
 public class SessionManager {
 
@@ -158,13 +155,13 @@ public class SessionManager {
      *
      */
     public static void logout(Context ctx) {
-        DefaultCookie deleteCookie = new DefaultCookie(SESSION_NAME, "deleted");
-        deleteCookie.setPath("/");
-        deleteCookie.setHttpOnly(true);
-        deleteCookie.setMaxAge(0);
-        deleteCookie.setSameSite(SameSite.Strict);
+        var cookieValue = SESSION_NAME + "=deleted" +
+                "; Path=/" +
+                "; HttpOnly" +
+                "; Max-Age=0" +
+                "; SameSite=Strict";
 
-        String cookieValue = ServerCookieEncoder.STRICT.encode(deleteCookie);
+        // String cookieValue = ServerCookieEncoder.STRICT.encode(deleteCookie);
         ctx.response().headers().add(SET_COOKIE, cookieValue);
         logger.info("Session cookie cleared (logout)");
     }
