@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %} Jawisp · Quickstart {% endblock %}
+
+{% block content %}
+
+<section class="hero">
+	<div class="container hero-inner">
+		<p class="hero-badge">⚡ A lightweight Java web framework</p>
+		<h1>Ship your next idea<br /><span class="gradient-text">at the speed of Java.</span></h1>
+		<p class="hero-sub">
+			Routes, JSON, templating and static files — wired together in a few lines
+			of code. No XML. No boilerplate. No nonsense.
+		</p>
+		<div class="hero-actions">
+			<a class="btn btn-primary" href="#playground">Try the API ↓</a>
+			<a class="btn btn-ghost" href="#code">See the code</a>
+		</div>
+		<p class="hero-hello">You are browsing this demo as <strong>{{ name }}</strong>.</p>
+	</div>
+</section>
+
+<section id="features" class="section">
+	<div class="container">
+		<h2>Everything you need, nothing you don't</h2>
+		<div class="cards">
+			<div class="card">
+				<div class="card-icon">🧭</div>
+				<h3>Fluent routing</h3>
+				<p>Declare endpoints with a chainable API — nested path groups, path params and error handlers included.</p>
+			</div>
+			<div class="card">
+				<div class="card-icon">📦</div>
+				<h3>JSON out of the box</h3>
+				<p>Bind request bodies straight to records and serialise responses with the built-in JSON mapper.</p>
+			</div>
+			<div class="card">
+				<div class="card-icon">🎨</div>
+				<h3>Server-side templates</h3>
+				<p>Jinja-style templates with inheritance and blocks — this very page is rendered by Jawisp.</p>
+			</div>
+			<div class="card">
+				<div class="card-icon">📁</div>
+				<h3>Static assets</h3>
+				<p>Drop CSS, JS and images into <code>static/</code> and they are served automatically. Like this page.</p>
+			</div>
+		</div>
+	</div>
+</section>
+
+<section id="playground" class="section section-alt">
+	<div class="container">
+		<h2>Live API playground</h2>
+		<p class="section-sub">These buttons call the real endpoints of this running server.</p>
+		<div class="cards">
+			<div class="card card-wide">
+				<h3>GET /api/v1/users/:id</h3>
+				<p>Fetch a single user by id.</p>
+				<div class="row">
+					<input id="user-id" type="number" min="1" value="1" aria-label="User id" />
+					<button class="btn btn-primary" data-action="get-user">Send request</button>
+				</div>
+			</div>
+			<div class="card card-wide">
+				<h3>POST /api/v1/users</h3>
+				<p>Create a user — the body is bound to a record on the server.</p>
+				<div class="row">
+					<input id="new-name" type="text" placeholder="name" value="Ada Lovelace" />
+					<input id="new-age" type="number" min="0" placeholder="age" value="36" />
+					<button class="btn btn-primary" data-action="create-user">Send request</button>
+				</div>
+			</div>
+		</div>
+		<div class="console">
+			<div class="console-header">Response <span id="console-status" class="console-status"></span></div>
+			<pre id="console-output">// Hit a button above to see a live response…</pre>
+		</div>
+	</div>
+</section>
+
+<section id="code" class="section">
+	<div class="container">
+		<h2>Your whole server, in one main method</h2>
+		<div class="code-block"><pre><code>public static void main(String[] args) {
+    Jawisp.build(config -> config
+            .routes(route -> route
+                    .get("/", Application::homePage)
+                    .path("/api/v1/users", api -> api
+                            .get(":id", Application::getUser)
+                            .post("/", Application::createUser))
+                    .error(404, ctx -> ctx.text("Generic 404 Error"))))
+            .start();
+}</code></pre></div>
+	</div>
+</section>
+
+{% endblock %}

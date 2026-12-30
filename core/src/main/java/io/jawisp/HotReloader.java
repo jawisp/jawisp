@@ -42,6 +42,7 @@ public class HotReloader {
 
     private volatile long lastChangeTime = 0;
     private static final long DEBOUNCE_MS = 100;
+    private static final long RESTART_SETTLE_MS = 300;
 
     private WatchService watcher;
 
@@ -82,18 +83,18 @@ public class HotReloader {
     }
 
     /**
-     * Watches for changes in the project's src/main directories.
+     * Watches for changes in the project's src/main and src/test directories.
      */
     private void watchDevFiles() {
         try {
             watcher = FileSystems.getDefault().newWatchService();
             Path projectRoot = Paths.get(System.getProperty("user.dir")).toRealPath();
 
-            List<Path> srcMainDirs = findAllSrcMainDirs(projectRoot);
-            log.debug("Watching {} src/main directories for changes", srcMainDirs.size());
+            List<Path> srcDirs = findAllSrcDirs(projectRoot);
+            log.debug("Watching {} source directories for changes", srcDirs.size());
 
-            for (Path srcMainDir : srcMainDirs) {
-                registerRecursiveWatcher(srcMainDir, watcher);
+            for (Path srcDir : srcDirs) {
+                registerRecursiveWatcher(srcDir, watcher);
             }
 
             watchEvents();
@@ -103,26 +104,26 @@ public class HotReloader {
     }
 
     /**
-     * Recursively finds all directories named 'src/main' under the project root.
+     * Recursively finds all directories named 'src/main' or 'src/test' under the project root.
      *
      * @param projectRoot The root directory of the project
-     * @return A list of paths to 'src/main' directories
+     * @return A list of paths to source directories
      * @throws IOException If an I/O error occurs while accessing files in the file system
      */
-    private List<Path> findAllSrcMainDirs(Path projectRoot) throws IOException {
-        List<Path> srcMainDirs = new ArrayList<>();
+    private List<Path> findAllSrcDirs(Path projectRoot) throws IOException {
+        List<Path> srcDirs = new ArrayList<>();
         Files.walkFileTree(projectRoot, new SimpleFileVisitor<Path>() {
             @Override
             public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs)
                     throws IOException {
-                if (isSrcMainDir(dir)) {
-                    srcMainDirs.add(dir.toRealPath());
-                    log.debug("Found src/main: {}", dir);
+                if (isSrcMainDir(dir) || isSrcTestDir(dir)) {
+                    srcDirs.add(dir.toRealPath());
+                    log.debug("Found source directory: {}", dir);
                 }
                 return FileVisitResult.CONTINUE;
             }
         });
-        return srcMainDirs;
+        return srcDirs;
     }
 
     /**
@@ -137,7 +138,10 @@ public class HotReloader {
             @Override
             public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs)
                     throws IOException {
-                dir.register(watcher, StandardWatchEventKinds.ENTRY_MODIFY);
+                dir.register(watcher,
+                        StandardWatchEventKinds.ENTRY_CREATE,
+                        StandardWatchEventKinds.ENTRY_MODIFY,
+                        StandardWatchEventKinds.ENTRY_DELETE);
                 return FileVisitResult.CONTINUE;
             }
         });
@@ -151,12 +155,8 @@ public class HotReloader {
             try {
                 WatchKey key = watcher.poll(500, TimeUnit.MILLISECONDS);
                 if (key != null) {
-                    boolean hasChange = processEvents(key);
+                    processEvents(key);
                     key.reset();
-
-                    if (hasChange && running.get()) {
-                        // Restart logic is inside processEvents now
-                    }
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -168,37 +168,62 @@ public class HotReloader {
     }
 
     /**
-     * Processes individual watch events.
+     * Processes individual watch events. Triggers a server restart when a
+     * relevant source file is created, modified or deleted, and registers
+     * newly created subdirectories so new packages are picked up.
      *
      * @param key The WatchKey instance containing the events
-     * @return True if a relevant change was detected, false otherwise
      */
-    private boolean processEvents(WatchKey key) {
-        boolean hasChange = false;
+    private void processEvents(WatchKey key) {
         for (WatchEvent<?> event : key.pollEvents()) {
-            if (event.kind() == StandardWatchEventKinds.ENTRY_MODIFY) {
-                Path changed = (Path) event.context();
-                String fileName = changed.toString();
+            var kind = event.kind();
+            if (kind == StandardWatchEventKinds.OVERFLOW) {
+                continue;
+            }
 
-                if (fileName.endsWith(".java")) {
-                    long now = System.currentTimeMillis();
-                    if (now - lastChangeTime > DEBOUNCE_MS) {
-                        log.info("Hot reload detected: {}", fileName);
-                        lastChangeTime = now;
-                        hasChange = true;
+            Path changed = (Path) event.context();
 
-                        try {
-                            server.stop();
-                            // Presumably you start again elsewhere (e.g. main loop) or
-                            // via a restart strategy outside this class.
-                        } catch (Exception e) {
-                            log.warn("Server stop during reload: {}", e.getMessage());
-                        }
+            if (kind == StandardWatchEventKinds.ENTRY_CREATE) {
+                Path resolved = ((Path) key.watchable()).resolve(changed);
+                if (Files.isDirectory(resolved)) {
+                    try {
+                        registerRecursiveWatcher(resolved, watcher);
+                        log.debug("Watching new directory: {}", resolved);
+                    } catch (IOException e) {
+                        log.warn("Failed to watch new directory {}: {}", resolved, e.getMessage());
                     }
+                    continue;
+                }
+            }
+
+            if (changed.toString().endsWith(".java")) {
+                long now = System.currentTimeMillis();
+                if (now - lastChangeTime > DEBOUNCE_MS) {
+                    log.info("Hot reload detected: {}", changed);
+                    lastChangeTime = now;
+                    restartServer();
                 }
             }
         }
-        return hasChange;
+    }
+
+    /**
+     * Stops the server and starts it again, giving the event loops a brief
+     * grace period to release the port before re-binding.
+     */
+    private void restartServer() {
+        try {
+            server.stop();
+        } catch (Exception e) {
+            log.warn("Server stop during reload: {}", e.getMessage());
+        }
+        try {
+            Thread.sleep(RESTART_SETTLE_MS);
+            server.start();
+            log.info("Server restarted after hot reload");
+        } catch (Exception e) {
+            log.error("Server restart failed: {}", e.getMessage(), e);
+        }
     }
 
     /**
@@ -214,5 +239,20 @@ public class HotReloader {
             && grandparent != null
             && "src".equals(parent.getFileName().toString())
             && "main".equals(dir.getFileName().toString());
+    }
+
+    /**
+     * Checks if the given directory is a 'src/test' directory.
+     *
+     * @param dir The directory to check
+     * @return True if the directory is named 'src/test', false otherwise
+     */
+    private boolean isSrcTestDir(Path dir) {
+        Path parent = dir.getParent();
+        Path grandparent = parent != null ? parent.getParent() : null;
+        return parent != null
+            && grandparent != null
+            && "src".equals(parent.getFileName().toString())
+            && "test".equals(dir.getFileName().toString());
     }
 }
