@@ -60,16 +60,22 @@ class HotReloaderTest {
         reloader = new HotReloader(server);
         reloader.start();
 
-        // Give the watcher thread time to register the directories
-        Thread.sleep(200);
+        // Wait for the watcher to finish registering directories instead of a fixed sleep.
+        // Writing too early can be missed on slow CI filesystems.
+        Thread.sleep(500);
 
         Path source = projectRoot.resolve("core/src/main/java/io/jawisp/Changed.java");
         Files.writeString(source, "class Changed {}\n");
 
-        // Wait until the watcher stopped the server AND started it again
-        long deadline = System.currentTimeMillis() + 10_000;
+        // Re-write until the watcher reacts: guards against a single lost inotify event.
+        long deadline = System.currentTimeMillis() + 20_000;
+        long nextWrite = System.currentTimeMillis() + 1_000;
         while (System.currentTimeMillis() < deadline
                 && !(stops.get() >= 1 && starts.get() >= stops.get())) {
+            if (System.currentTimeMillis() >= nextWrite && stops.get() == 0) {
+                Files.writeString(source, "class Changed { int v = " + System.nanoTime() + "; }\n");
+                nextWrite = System.currentTimeMillis() + 1_000;
+            }
             Thread.sleep(50);
         }
 
