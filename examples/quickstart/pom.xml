@@ -56,11 +56,9 @@
     <build>
         <plugins>
             <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>exec-maven-plugin</artifactId>
-                <configuration>
-                    <mainClass>io.jawisp.examples.quickstart.Application</mainClass>
-                </configuration>
+                <groupId>io.jawisp</groupId>
+                <artifactId>app-maven-plugin</artifactId>
+                <version>${project.version}</version>
             </plugin>
         </plugins>
     </build>

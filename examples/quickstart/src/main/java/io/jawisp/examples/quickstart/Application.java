@@ -13,7 +13,7 @@ public class Application {
 
     static void getUser(Context ctx) {
         var id = ctx.pathParam("id");
-        ctx.status(200).json("{\"userId\":\"" + id + "\", \"name\":\"Taras\"}");
+        ctx.status(200).json("{\"userId\":\"" + id + "\", \"name\":\"John Smith\"}");
     }
 
     static void createUser(Context ctx) {
