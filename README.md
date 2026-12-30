@@ -41,7 +41,7 @@ For Gradle, add the following line to your `build.gradle` file:
 
 ```gradle
 dependencies {
-    implementation 'io.jawisp:jawisp:1.0.26'
+    implementation 'io.jawisp:jawisp:1.0.27'
 }
 ```
 
@@ -54,7 +54,7 @@ For Maven, add the following snippet to your `pom.xml` file:
     <dependency>
         <groupId>io.jawisp</groupId>
         <artifactId>jawisp</artifactId>
-        <version>1.0.26</version>
+        <version>1.0.27</version>
     </dependency>
 </dependencies>
 ```

@@ -10,6 +10,7 @@ The simplest way to get started with Jawisp framework.
 - REST API endpoints returning JSON
 - Request body parsing
 - Error handling
+- Development hot-reload with the optional `jawisp-devtools` plugin module
 
 ## Running
 
@@ -59,6 +60,39 @@ public static void main(String[] args) {
             .start();
 }
 ```
+
+## Hot Reload
+
+Hot reload lives in the separate `jawisp-devtools` module, so it is fully
+opt-in for consumers. Just add the dependency — no application code needed:
+
+```xml
+<dependency>
+    <groupId>io.jawisp</groupId>
+    <artifactId>jawisp-devtools</artifactId>
+    <version>${project.version}</version>
+</dependency>
+```
+
+When the module is on the classpath and hot reload is enabled in your
+properties file, `Jawisp.start()` automatically launches the hot reloader in
+the background:
+
+```properties
+jawisp.devtools.hotreload.enabled=true
+```
+
+The property defaults to `false`. The reloader watches `src/main` and
+`src/test` source directories. When a `.java` file changes it:
+
+1. recompiles all `src/main/java` sources into `target/classes`,
+2. stops the running server and the current watcher,
+3. re-runs the application's `main` method in a fresh classloader with the
+   recompiled classes — so the new code (including handlers) takes effect.
+
+If compilation fails, the previously running code keeps serving and the error
+is logged instead. Running the app on a JDK (not a JRE) is required, since the
+reloader compiles sources in-process.
 
 ## Next Steps
 

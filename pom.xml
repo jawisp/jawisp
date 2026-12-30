@@ -6,7 +6,7 @@
 
     <groupId>io.jawisp</groupId>
     <artifactId>jawisp-parent</artifactId>
-    <version>1.0.26</version>
+    <version>1.0.27</version>
     <packaging>pom</packaging>
 
     <name>Jawisp</name>
@@ -38,6 +38,7 @@
 
     <modules>
         <module>core</module>
+        <module>devtools</module>
         <module>examples</module>
         <module>maven</module>
     </modules>

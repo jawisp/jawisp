@@ -1,8 +1,8 @@
 package io.jawisp;
 
+import java.lang.reflect.Method;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,11 +22,10 @@ import io.jawisp.http.netty.NettyServer;
 public class Jawisp {
     private static final Logger log = LoggerFactory.getLogger(Jawisp.class);
 
-    private final Supplier<PropertyReader> property = () -> PropertyReader.getInstance();
     private final Config config;
     private final HttpServer server;
 
-    private final AtomicReference<HotReloader> hotReloader = new AtomicReference<>();
+    private final AtomicReference<Object> hotReloader = new AtomicReference<>();
 
     private long startTime = System.nanoTime();
 
@@ -38,7 +37,7 @@ public class Jawisp {
     private Jawisp(Config config) {
         this.config = config;
 
-        log.info("JAWISP v1.0.26 starting ...");
+        log.info("JAWISP v1.0.27 starting ...");
 
         // Template engine logging
         var templateEngine = config.templateEngine();
@@ -77,21 +76,14 @@ public class Jawisp {
     }
 
     /**
-     * Starts the server and enters the development loop if in dev mode.
+     * Starts the HTTP server and, when the <code>jawisp-devtools</code>
+     * module is on the classpath, the hot-reload watcher as well.
      *
      * @return this Jawisp instance
      */
     public Jawisp start() {
         startServer();
-
-        var isDevelopmentMode = property.get()
-            .get("jawisp.devtools.livereload.enabled")
-            .asBoolean()
-            .orElse(false);
-        if (isDevelopmentMode) {
-            startHotReload();
-        }
-
+        startHotReload();
         return this;
     }
 
@@ -109,11 +101,34 @@ public class Jawisp {
         }
     }
 
+    /**
+     * Starts the hot reloader if the <code>jawisp-devtools</code> module is
+     * present on the classpath and the property
+     * <code>jawisp.devtools.hotreload.enabled</code> is set to
+     * <code>true</code>. The module is an optional dependency, so it is
+     * resolved reflectively and silently skipped when absent.
+     */
     private void startHotReload() {
-        HotReloader reloader = new HotReloader(server);
-        if (hotReloader.compareAndSet(null, reloader)) {
-            reloader.start();
-            log.info("HotReloader started in background");
+        boolean enabled = PropertyReader.getInstance(config.propertyFile())
+                .get(PropertyReader.CONFIG_DEVTOOLS_HOTRELOAD_ENABLED)
+                .asBoolean()
+                .orElse(false);
+        if (!enabled) {
+            log.debug("Hot reload disabled (jawisp.devtools.hotreload.enabled is not true)");
+            return;
+        }
+        try {
+            Class<?> type = Class.forName("io.jawisp.devtools.HotReloader");
+            Object reloader = type.getConstructor(HttpServer.class).newInstance(server);
+            Method start = type.getMethod("start");
+            start.invoke(reloader);
+            if (hotReloader.compareAndSet(null, reloader)) {
+                log.info("HotReloader started");
+            }
+        } catch (ClassNotFoundException e) {
+            log.debug("jawisp-devtools not on classpath, hot reload disabled");
+        } catch (ReflectiveOperationException e) {
+            log.warn("Hot reload failed to start: {}", e.getMessage());
         }
     }
 
@@ -121,8 +136,13 @@ public class Jawisp {
      * Stops the HTTP server.
      */
     public void stop() {
-        if (hotReloader.get() != null) {
-            hotReloader.get().stop();
+        Object reloader = hotReloader.get();
+        if (reloader != null) {
+            try {
+                reloader.getClass().getMethod("stop").invoke(reloader);
+            } catch (ReflectiveOperationException e) {
+                log.warn("HotReloader stop failed: {}", e.getMessage());
+            }
         }
         try {
             server.stop();

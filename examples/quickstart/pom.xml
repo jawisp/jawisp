@@ -7,7 +7,7 @@
     <parent>
         <groupId>io.jawisp</groupId>
         <artifactId>jawisp-examples-parent</artifactId>
-        <version>1.0.26</version>
+        <version>1.0.27</version>
     </parent>
 
     <artifactId>jawisp-examples-quickstart</artifactId>
@@ -20,6 +20,13 @@
         <dependency>
             <groupId>io.jawisp</groupId>
             <artifactId>jawisp</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <!-- Development tools (optional plugin module) -->
+        <dependency>
+            <groupId>io.jawisp</groupId>
+            <artifactId>jawisp-devtools</artifactId>
             <version>${project.version}</version>
         </dependency>
 

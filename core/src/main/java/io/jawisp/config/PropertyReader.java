@@ -41,6 +41,13 @@ public final class PropertyReader {
      */
     public static final String CONFIG_STATIC_RESOURCES = "jawisp.config.static.resources";
 
+    /**
+     * Constant representing the configuration property that enables or
+     * disables the hot reloader of the optional {@code jawisp-devtools}
+     * module. Defaults to {@code false}.
+     */
+    public static final String CONFIG_DEVTOOLS_HOTRELOAD_ENABLED = "jawisp.devtools.hotreload.enabled";
+
     // Singleton instance - loads application.properties by default
     private static volatile PropertyReader INSTANCE;
 

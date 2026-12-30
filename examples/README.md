@@ -63,7 +63,7 @@ To add a new example:
        <parent>
            <groupId>io.jawisp</groupId>
            <artifactId>jawisp-examples-parent</artifactId>
-           <version>1.0.26</version>
+           <version>1.0.27</version>
        </parent>
        <artifactId>jawisp-examples-my-new-example</artifactId>
        <packaging>jar</packaging>
