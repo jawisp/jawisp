@@ -1,11 +1,11 @@
-package io.jawisp.examples;
-
-import java.util.Map;
+package io.jawisp.examples.quickstart;
 
 import io.jawisp.Jawisp;
 import io.jawisp.http.Context;
 
-public class HelloWorld {
+import java.util.Map;
+
+public class Application {
 
     static void homePage(Context ctx) {
         ctx.render("home.html", Map.of("name", "John Smith"));
@@ -13,7 +13,7 @@ public class HelloWorld {
 
     static void getUser(Context ctx) {
         var id = ctx.pathParam("id");
-        ctx.status(200).json("{\"userId\":\"" + id + "\", \"name\":\"Taras\"}");
+        ctx.status(200).json("{\"userId\":\"" + id + "\", \"name\":\"John Smith\"}");
     }
 
     static void createUser(Context ctx) {
@@ -27,10 +27,10 @@ public class HelloWorld {
         Jawisp.build(config -> config
                 .propertyFile("test.properties")
                 .routes(route -> route
-                        .get("/", HelloWorld::homePage)
+                        .get("/", Application::homePage)
                         .path("/api/v1/users", api -> api
-                                .get(":id", HelloWorld::getUser)
-                                .post("/", HelloWorld::createUser))
+                                .get(":id", Application::getUser)
+                                .post("/", Application::createUser))
                         .error(404, ctx -> ctx.text("Generic 404 Error"))))
                 .start();
     }

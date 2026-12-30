@@ -1,4 +1,4 @@
-name: Gradle CI
+name: Maven CI
 
 on:
   push:
@@ -9,22 +9,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Set up JDK 25  # Matches your Java 25 preference
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '25'
-          
-      - name: Cache Gradle
+
+      - name: Cache Maven
         uses: actions/cache@v4
         with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle.properties') }}
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
           restore-keys: |
-            ${{ runner.os }}-gradle-
-            
-      - name: Test with Gradle
-        run: ./gradlew test --no-daemon
+            ${{ runner.os }}-maven-
+
+      - name: Test with Maven
+        run: mvn -B test

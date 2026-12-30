@@ -38,7 +38,7 @@ public class Jawisp {
     private Jawisp(Config config) {
         this.config = config;
 
-        log.info("JAWISP v1.0.22 starting ...");
+        log.info("JAWISP v1.0.26 starting ...");
 
         // Template engine logging
         var templateEngine = config.templateEngine();
@@ -55,7 +55,7 @@ public class Jawisp {
     }
 
     /**
-     * Builds a Jawisp instance with default configuration.
+     * Builds a Jawisp instance with default configuration
      *
      * @return a new Jawisp instance
      */

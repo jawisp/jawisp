@@ -22,6 +22,14 @@ degradation.
 Overall, **Jawisp** is an excellent choice for developers looking to build high-performance, scalable web applications with minimal complexity and effort. Its integration of Netty's
 capabilities with a user-friendly interface makes it an attractive option for both new and experienced Java developers.
 
+## Examples
+
+The [examples](examples/) directory contains working examples demonstrating various features of the Jawisp framework:
+
+- **[quickstart](examples/quickstart/)** - Basic server setup, routing, template rendering, and REST APIs
+
+Each example is a complete, runnable project. See the [examples README](examples/README.md) for more information.
+
 ## Getting Started
 
 **Jawisp** requires Java 21 or higher. To begin using **Jawisp** in your project, you need to add the appropriate dependency to your build configuration. Below are the instructions
@@ -33,7 +41,7 @@ For Gradle, add the following line to your `build.gradle` file:
 
 ```gradle
 dependencies {
-    implementation 'io.jawisp:jawisp:1.0.15'
+    implementation 'io.jawisp:jawisp:1.0.26'
 }
 ```
 
@@ -46,7 +54,7 @@ For Maven, add the following snippet to your `pom.xml` file:
     <dependency>
         <groupId>io.jawisp</groupId>
         <artifactId>jawisp</artifactId>
-        <version>1.0.18</version>
+        <version>1.0.26</version>
     </dependency>
 </dependencies>
 ```
@@ -56,18 +64,25 @@ For Maven, add the following snippet to your `pom.xml` file:
 Once you have added the dependency, you can start implementing your web application. Below is a simple example to get you started:
 
 ```java
-import io.jawisp.core.Jawisp;
+import io.jawisp.Jawisp;
+import io.jawisp.http.Context;
 
-public class MyWebApplication {
+public class Application {
     public static void main(String[] args) {
         Jawisp.build(config -> config
             .routes(route -> route
-                .get("/", ctx -> ctx.result("Hello World!"))
+                .get("/", Application::homePage)
             )
         ).start();
     }
+    
+    static void homePage(Context ctx) {
+        ctx.text("Hello World!");
+    }
 }
 ```
+
+For more comprehensive examples, see the [examples](examples/) directory.
 
 ### Default Server Configuration
 
@@ -78,7 +93,7 @@ the configuration like this:
 Jawisp.build(config -> config
     .port(8081)
     .routes(route -> route
-        .get("/", ctx -> ctx.result("Hello World!"))
+        .get("/", Application::homePage)
     )
 ).start();
 ```
@@ -87,6 +102,8 @@ Jawisp.build(config -> config
 
 To run your application, simply execute the `main` method. Your web server will start, and you should be able to access your "Hello World!" message by navigating to
 `http://localhost:8080` in your web browser.
+
+For complete examples including template rendering, REST APIs, and static resources, see the [examples](examples/) module.
 
 With these steps, you are now ready to start building your web application using **Jawisp**. The framework's simplicity and efficiency will help you focus on developing your
 application's core features without getting bogged down in complex configurations.
@@ -168,7 +185,7 @@ Jawisp.build(config -> config
     .templateEngine("pebble")
     .staticResources("/static")
     .routes(route -> route
-        .get("/", App::homePage)
+        .get("/", Application::homePage)
         // Other routes
     )
     .start();
@@ -178,7 +195,7 @@ Jawisp.build(config -> config
 - **`.templateEngine("pebble")`**: Configures the template engine to use Pebble.
 - **`.staticResources("/static")`**: Serves static resources from the `/static` directory.
 - **`.routes(route -> route)`**: Defines the routing rules.
-  - **`.get("/", App::homePage)`**: Maps GET requests to the root path (`/`) to the `homePage` method in the `App` class.
+  - **`.get("/", Application::homePage)`**: Maps GET requests to the root path (`/`) to the `homePage` method in the `Application` class.
 
 ### Nested Routing
 
@@ -212,7 +229,7 @@ Jawisp.build(config -> config
     .templateEngine("pebble")  // Use Pebble as the template engine
     .staticResources("/static")  // Serve static resources from the /static directory
     .routes(route -> route
-        .get("/", App::homePage)  // Define a GET route for the root path
+        .get("/", Application::homePage)  // Define a GET route for the root path
         // Nested API v1
         .path("/api/v1", api -> api
             .path("users", users -> users  // Define /api/v1/users
@@ -419,7 +436,7 @@ public class MyWebApplication {
         Jawisp.build(config -> config
             .staticResources("/static")
             .templateEngine("pebble") // or "thymeleaf"
-            .routes(route -> route.get("/", App::homePage))
+            .routes(route -> route.get("/", Application::homePage))
         ).start();
     }
 }
@@ -459,7 +476,7 @@ If you want to specify a different location for your templates, you can configur
 Jawisp.build(config -> config
     .usePlugin("pebble")
     .templateDirectory("myTemplates/")
-    .routes(route -> route.get("/", App::homePage))
+    .routes(route -> route.get("/", Application::homePage))
 ).start();
 ```
 

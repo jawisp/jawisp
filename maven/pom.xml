@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.jawisp</groupId>
+        <artifactId>jawisp-parent</artifactId>
+        <version>1.0.26</version>
+    </parent>
+
+    <artifactId>jawisp-maven</artifactId>
+    <packaging>pom</packaging>
+
+    <name>Jawisp Maven Plugins</name>
+    <description>Maven plugins for Jawisp</description>
+
+    <modules>
+        <!-- mvn app:run -->
+        <module>app</module>
+        <!-- future: <module>docker</module>  ->  mvn docker:build -->
+    </modules>
+</project>
