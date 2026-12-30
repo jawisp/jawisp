@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -16,12 +18,22 @@ import io.jawisp.http.HttpMethod;
 
 public class CorsTest {
 
+    /**
+     * Asks the OS for a free ephemeral port so tests never conflict with
+     * each other or with ports in use on CI runners.
+     */
+    private static int freePort() throws IOException {
+        try (ServerSocket socket = new ServerSocket(0)) {
+            return socket.getLocalPort();
+        }
+    }
+
     @Test
     public void testUserEndpointPost() throws Exception {
-        int testPort = 65001;
+        int testPort = freePort();
 
         Jawisp server = Jawisp.build(config -> config
-                .port(testPort) // random port
+                .port(testPort)
                 .cors(cors -> cors.origins("http://localhost:" + testPort))
                 .routes(route -> route
                         .post("/api/v1/users", ctx -> {
@@ -29,75 +41,79 @@ public class CorsTest {
                         })));
         server.start();
 
-        HttpClient client = HttpClient.newHttpClient();
-        String jsonBody = """
-                {
-                    "id": "1",
-                    "name": "Test User",
-                    "age": 33
-                }
-                """;
+        try {
+            HttpClient client = HttpClient.newHttpClient();
+            String jsonBody = """
+                    {
+                        "id": "1",
+                        "name": "Test User",
+                        "age": 33
+                    }
+                    """;
 
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(new URI("http://localhost:" + testPort + "/api/v1/users"))
-                .header("Content-Type", "application/json")
-                .header("Origin", "http://localhost:" + testPort)
-                .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
-                .build();
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(new URI("http://localhost:" + testPort + "/api/v1/users"))
+                    .header("Content-Type", "application/json")
+                    .header("Origin", "http://localhost:" + testPort)
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
+                    .build();
 
-        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
-        // CORS assertions
-        assertEquals(201, response.statusCode());
-        assertEquals("http://localhost:" + testPort,
-                response.headers().firstValue("Access-Control-Allow-Origin").orElse(""));
+            // CORS assertions
+            assertEquals(201, response.statusCode());
+            assertEquals("http://localhost:" + testPort,
+                    response.headers().firstValue("Access-Control-Allow-Origin").orElse(""));
 
-        String body = response.body().trim().replaceAll("\\s+", " ");
-        assertTrue(body.contains("Test User"), "Should echo name back");
-
-        server.stop();
+            String body = response.body().trim().replaceAll("\\s+", " ");
+            assertTrue(body.contains("Test User"), "Should echo name back");
+        } finally {
+            server.stop();
+        }
     }
 
     @Test
     public void testDisabledOriginsUserEndpointPost() throws Exception {
-        int testPort = 65002;
+        int testPort = freePort();
 
         Jawisp server = Jawisp.build(config -> config
-                .port(testPort) // random port
-                .cors(cors -> cors.origins("http://localhost:65000"))
+                .port(testPort)
+                .cors(cors -> cors.origins("http://localhost:" + (testPort + 1)))
                 .routes(route -> route
                         .post("/api/v1/users", ctx -> {
                             ctx.status(201).json("{\"\":\"1\", \"name\":\"Test User\"}");
                         })));
         server.start();
 
-        HttpClient client = HttpClient.newHttpClient();
-        String jsonBody = """
-                {
-                    "id": "1",
-                    "name": "Test User",
-                    "age": 33
-                }
-                """;
+        try {
+            HttpClient client = HttpClient.newHttpClient();
+            String jsonBody = """
+                    {
+                        "id": "1",
+                        "name": "Test User",
+                        "age": 33
+                    }
+                    """;
 
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(new URI("http://localhost:" + testPort + "/api/v1/users"))
-                .header("Content-Type", "application/json")
-                .header("Origin", "http://localhost:" + testPort)
-                .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
-                .build();
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(new URI("http://localhost:" + testPort + "/api/v1/users"))
+                    .header("Content-Type", "application/json")
+                    .header("Origin", "http://localhost:" + testPort)
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
+                    .build();
 
-        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
-        // CORS assertions
-        assertEquals(403, response.statusCode());
-
-        server.stop();
+            // CORS assertions
+            assertEquals(403, response.statusCode());
+        } finally {
+            server.stop();
+        }
     }
 
     @Test
     public void testPutMethodBlockedPreflight() throws Exception {
-        int testPort = 65002;
+        int testPort = freePort();
 
         Jawisp server = Jawisp.build(config -> config
                 .port(testPort)
@@ -111,27 +127,29 @@ public class CorsTest {
 
         server.start();
 
-        HttpRequest preflight = HttpRequest.newBuilder()
-                .uri(new URI("http://localhost:" + testPort + "/api/v1/users"))
-                .header("Origin", "http://localhost:" + testPort)
-                .header("Access-Control-Request-Method", "PUT")
-                .header("Access-Control-Request-Headers", "content-type")
-                .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
-                .build();
+        try {
+            HttpRequest preflight = HttpRequest.newBuilder()
+                    .uri(new URI("http://localhost:" + testPort + "/api/v1/users"))
+                    .header("Origin", "http://localhost:" + testPort)
+                    .header("Access-Control-Request-Method", "PUT")
+                    .header("Access-Control-Request-Headers", "content-type")
+                    .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
+                    .build();
 
-        try (HttpClient client = HttpClient.newHttpClient()) {
-            HttpResponse<String> response = client.send(preflight, HttpResponse.BodyHandlers.ofString());
+            try (HttpClient client = HttpClient.newHttpClient()) {
+                HttpResponse<String> response = client.send(preflight, HttpResponse.BodyHandlers.ofString());
 
-            // Status 200 (expected), but NO PUT in allowed methods
-            assertEquals(200, response.statusCode());
+                // Status 200 (expected), but NO PUT in allowed methods
+                assertEquals(200, response.statusCode());
 
-            // CRITICAL: Verify PUT is NOT in allowed methods response
-            String allowedMethods = response.headers().firstValue("Access-Control-Allow-Methods").orElse("");
-            assertFalse(allowedMethods.contains("PUT"), "PUT should NOT be in allowed methods");
+                // CRITICAL: Verify PUT is NOT in allowed methods response
+                String allowedMethods = response.headers().firstValue("Access-Control-Allow-Methods").orElse("");
+                assertFalse(allowedMethods.contains("PUT"), "PUT should NOT be in allowed methods");
 
-            // Origin still allowed
-            assertEquals("http://localhost:" + testPort,
-                    response.headers().firstValue("Access-Control-Allow-Origin").orElse(""));
+                // Origin still allowed
+                assertEquals("http://localhost:" + testPort,
+                        response.headers().firstValue("Access-Control-Allow-Origin").orElse(""));
+            }
         } finally {
             server.stop();
         }
