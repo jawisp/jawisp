@@ -113,16 +113,18 @@ public class HotReloader {
         if (now - lastChangeTime > DEBOUNCE_MS) {
             log.info("Hot reload detected: {}", changedFile.getFileName());
             lastChangeTime = now;
-            restart();
+            restart(changedFile);
         }
     }
 
     /**
-     * Recompiles the project sources and restarts the application. If the
-     * application's main class cannot be detected, only the server is
-     * restarted (legacy behaviour).
+     * Recompiles the module owning the changed file and restarts the
+     * application. If the application's main class cannot be detected, only
+     * the server is restarted (legacy behaviour).
+     *
+     * @param changedFile the changed {@code .java} file that triggered the reload
      */
-    private void restart() {
+    private void restart(java.nio.file.Path changedFile) {
         if (!restarting.compareAndSet(false, true)) {
             return;
         }
@@ -130,7 +132,7 @@ public class HotReloader {
             SourceWatcher w = watcher;
             var srcMainDirs = w != null ? w.srcMainDirs() : java.util.List.<java.nio.file.Path>of();
 
-            if (!compiler.recompile(srcMainDirs)) {
+            if (!compiler.recompile(srcMainDirs, changedFile)) {
                 log.error("Compilation failed - keeping the previously running code");
                 return;
             }

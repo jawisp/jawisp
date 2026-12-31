@@ -47,7 +47,21 @@ final class ApplicationRelauncher {
 
         Class<?> type = loader.loadClass(mainClass);
         Method main = type.getMethod(MAIN_METHOD_NAME, String[].class);
-        main.invoke(null, (Object) mainArguments(mainClass));
+
+        // The restarted application (and any threads it spawns, e.g. its own
+        // hot reloader) must see the recompiled classes through the restart
+        // classloader, including via the thread context classloader used by
+        // ServiceLoader. Otherwise service providers get loaded by the parent
+        // classloader while the service types come from the child loader,
+        // which fails with "not a subtype" errors.
+        Thread current = Thread.currentThread();
+        ClassLoader originalTccl = current.getContextClassLoader();
+        try {
+            current.setContextClassLoader(loader);
+            main.invoke(null, (Object) mainArguments(mainClass));
+        } finally {
+            current.setContextClassLoader(originalTccl);
+        }
         log.debug("Application restarted after hot reload: {}", mainClass);
     }
 
@@ -67,11 +81,12 @@ final class ApplicationRelauncher {
     }
 
     /**
-     * A child-first classloader used to reload recompiled application classes.
-     * Classes found in the given URLs (the recompiled {@code target/classes}
-     * directories) win over the parent classloader, so handlers and other
-     * application classes are reloaded fresh while framework classes (Netty,
-     * Jawisp, ...) are still shared from the parent.
+     * A child-first classloader used to reload recompiled classes. Classes
+     * found in the given URLs (the recompiled {@code target/classes}
+     * directories of all project modules, including jawisp core) win over
+     * the parent classloader, so changes in any project module take effect
+     * after a reload. Third-party libraries (Netty, Jackson, ...) are still
+     * shared from the parent.
      */
     private static final class RestartClassLoader extends URLClassLoader {
 

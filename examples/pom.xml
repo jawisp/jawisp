@@ -7,7 +7,7 @@
     <parent>
         <groupId>io.jawisp</groupId>
         <artifactId>jawisp-parent</artifactId>
-        <version>1.0.27</version>
+        <version>1.0.28</version>
     </parent>
 
     <artifactId>jawisp-examples-parent</artifactId>
@@ -25,5 +25,11 @@
         <pebble.version>4.1.1</pebble.version>
         <jackson.version>2.21.1</jackson.version>
         <logback.version>1.5.23</logback.version>
+
+        <!-- Examples are not published to Maven Central -->
+        <skipPublishing>true</skipPublishing>
+        <maven.source.skip>true</maven.source.skip>
+        <maven.javadoc.skip>true</maven.javadoc.skip>
+        <gpg.skip>true</gpg.skip>
     </properties>
 </project>

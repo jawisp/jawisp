@@ -33,56 +33,88 @@ final class SourceCompiler {
     private static final Logger log = LoggerFactory.getLogger(SourceCompiler.class);
 
     /**
-     * Recompiles all sources under every discovered {@code src/main} directory.
+     * Recompiles the module owning the changed file. If the module has no
+     * {@code target/classes} output yet (first reload after a clean checkout),
+     * all of its sources are compiled; otherwise only the changed file is
+     * compiled, with the module's sources on the {@code -sourcepath} so that
+     * javac pulls in whatever it needs. Compiling only the changed file keeps
+     * reloads working even when optional/provided dependencies of other
+     * sources in the module (e.g. thymeleaf) are not on the classpath.
      *
-     * @param srcMainDirs the {@code <module>/src/main} directories to compile
+     * @param srcMainDirs the discovered {@code <module>/src/main} directories
+     * @param changedFile the changed {@code .java} file that triggered the reload
      * @return true if compilation succeeded (or no compiler is needed)
      */
-    boolean recompile(List<Path> srcMainDirs) {
+    boolean recompile(List<Path> srcMainDirs, Path changedFile) {
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
         if (compiler == null) {
             log.warn("No system Java compiler available (JRE?) - restarting without recompilation");
             return true;
         }
 
+        Path srcMain = findOwningSrcMain(srcMainDirs, changedFile);
+        if (srcMain == null) {
+            log.warn("Changed file {} is not under a known src/main directory - "
+                    + "recompilation skipped", changedFile);
+            return true;
+        }
+
+        Path output = Modules.classesDir(srcMain);
+        List<File> sources = Files.isDirectory(output)
+                ? List.of(changedFile.toFile())   // incremental: only the changed file
+                : collectSources(srcMain);        // bootstrap: compile the whole module
+        if (sources.isEmpty()) {
+            return true;
+        }
+
+        log.debug("Recompiling {} file(s) of {}", sources.size(), srcMain);
+
         String classpath = buildClasspath(srcMainDirs);
-        boolean ok = true;
 
-        for (Path srcMain : srcMainDirs) {
-            List<File> sources = collectSources(srcMain);
-            if (sources.isEmpty()) {
-                continue;
-            }
-            Path output = Modules.classesDir(srcMain);
+        List<String> options = new ArrayList<>();
+        options.add("-classpath");
+        options.add(classpath);
+        options.add("-sourcepath");
+        options.add(srcMain.toString());
+        options.add("-d");
+        options.add(output.toString());
 
-            List<String> options = new ArrayList<>();
-            options.add("-classpath");
-            options.add(classpath);
-            options.add("-d");
-            options.add(output.toString());
-
-            DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
-            try (StandardJavaFileManager fileManager =
-                         compiler.getStandardFileManager(diagnostics, null, null)) {
-                Iterable<? extends JavaFileObject> compilationUnits =
-                        fileManager.getJavaFileObjects(sources.toArray(File[]::new));
-                var task = compiler.getTask(null, fileManager, diagnostics,
-                        options, null, compilationUnits);
-                if (!task.call()) {
-                    ok = false;
-                    for (Diagnostic<? extends JavaFileObject> d : diagnostics.getDiagnostics()) {
-                        if (d.getKind() == Diagnostic.Kind.ERROR) {
-                            log.error("{}: {}", d.getSource() != null ? d.getSource().getName() : "?",
-                                    d.getMessage(null));
-                        }
+        DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
+        try (StandardJavaFileManager fileManager =
+                     compiler.getStandardFileManager(diagnostics, null, null)) {
+            Iterable<? extends JavaFileObject> compilationUnits =
+                    fileManager.getJavaFileObjects(sources.toArray(File[]::new));
+            var task = compiler.getTask(null, fileManager, diagnostics,
+                    options, null, compilationUnits);
+            if (!task.call()) {
+                for (Diagnostic<? extends JavaFileObject> d : diagnostics.getDiagnostics()) {
+                    if (d.getKind() == Diagnostic.Kind.ERROR) {
+                        log.error("{}: {}", d.getSource() != null ? d.getSource().getName() : "?",
+                                d.getMessage(null));
                     }
                 }
-            } catch (IOException e) {
-                log.error("Compilation manager error: {}", e.getMessage());
-                ok = false;
+                return false;
+            }
+            return true;
+        } catch (IOException e) {
+            log.error("Compilation manager error: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Returns the {@code <module>/src/main} directory that owns the given
+     * changed file, or {@code null} if the file is not below any known
+     * source directory.
+     */
+    private static Path findOwningSrcMain(List<Path> srcMainDirs, Path changedFile) {
+        Path abs = changedFile.toAbsolutePath();
+        for (Path srcMain : srcMainDirs) {
+            if (abs.startsWith(srcMain)) {
+                return srcMain;
             }
         }
-        return ok;
+        return null;
     }
 
     /**

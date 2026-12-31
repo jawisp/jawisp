@@ -2,12 +2,14 @@ package io.jawisp.maven;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import org.apache.maven.plugin.AbstractMojo;
@@ -27,9 +29,19 @@ import org.apache.maven.project.MavenProject;
  * uses the configured {@code mainClass}, and finally forks a new JVM with the
  * project runtime classpath.</p>
  *
+ * <p>Workspace awareness: when the application belongs to a multi-module
+ * project, dependencies that are sibling modules of the same reactor are
+ * taken from their freshly compiled {@code target/classes} directories
+ * instead of the (possibly stale) jars in the local repository, so local
+ * changes to e.g. the framework modules are reflected without installing
+ * them first.</p>
+ *
+ * <p>Modules without a main class (libraries, aggregators) are skipped, so
+ * the goal can safely be applied to a whole reactor.</p>
+ *
  * <p>Usage:</p>
  * <pre>
- * mvn -pl examples/quickstart app:run
+ * mvn -pl examples/quickstart -am app:run
  * </pre>
  */
 @Mojo(name = "run",
@@ -39,7 +51,7 @@ import org.apache.maven.project.MavenProject;
 @Execute(phase = LifecyclePhase.COMPILE)
 public class RunMojo extends AbstractMojo {
 
-    private static final String MAIN_METHOD_DESCRIPTOR = "([Ljava/lang/String;)V";
+    private static final String MAIN_METHOD_NAME = "main";
 
     /**
      * The main class to run. If not set, it is detected automatically by
@@ -67,6 +79,12 @@ public class RunMojo extends AbstractMojo {
     @Override
     public void execute() throws MojoExecutionException {
         String main = mainClass != null && !mainClass.isBlank() ? mainClass : detectMainClass();
+        if (main == null) {
+            // Library or aggregator module without an entry point - skip so
+            // that 'mvn -pl <app> -am app:run' works on the whole reactor.
+            getLog().debug("No main class found in " + project.getArtifactId() + " - skipping");
+            return;
+        }
         getLog().info("Running " + main + " ...");
 
         String classpath = buildClasspath();
@@ -128,7 +146,10 @@ public class RunMojo extends AbstractMojo {
 
     /**
      * Builds the classpath: compiled output directory + all resolved runtime
-     * artifacts (including transitive dependencies).
+     * artifacts (including transitive dependencies). Artifacts that belong to
+     * a sibling module of the current multi-module project are replaced by
+     * that module's {@code target/classes} directory when it exists, so local
+     * changes are used without installing them into the local repository.
      */
     private String buildClasspath() throws MojoExecutionException {
         List<String> entries = new ArrayList<>();
@@ -141,9 +162,16 @@ public class RunMojo extends AbstractMojo {
         }
         entries.add(outputDirectory);
 
+        Map<String, File> workspaceOutputs = findWorkspaceOutputs();
+
         if (project.getArtifacts() != null) {
             for (var artifact : project.getArtifacts()) {
-                if (artifact.getFile() != null) {
+                File workspaceOutput = workspaceOutputs.get(artifact.getArtifactId());
+                if (workspaceOutput != null) {
+                    entries.add(workspaceOutput.getAbsolutePath());
+                    getLog().debug("Using workspace classes for " + artifact.getArtifactId()
+                            + " instead of " + artifact.getFile());
+                } else if (artifact.getFile() != null) {
                     entries.add(artifact.getFile().getAbsolutePath());
                 }
             }
@@ -153,28 +181,119 @@ public class RunMojo extends AbstractMojo {
     }
 
     /**
+     * Maps artifactId -&gt; {@code target/classes} of every module of the
+     * multi-module project the current module belongs to. Only modules whose
+     * output directory already exists are included; others fall back to the
+     * resolved artifacts (jars from the local repository).
+     */
+    private Map<String, File> findWorkspaceOutputs() {
+        Map<String, File> outputs = new HashMap<>();
+        Path root = findProjectRoot(project.getBasedir().toPath());
+        if (root == null) {
+            return outputs;
+        }
+        try (Stream<Path> poms = Files.walk(root)) {
+            for (Path pom : (Iterable<Path>) poms
+                    .filter(p -> p.getFileName().toString().equals("pom.xml"))::iterator) {
+                Path moduleDir = pom.getParent();
+                if (isExcludedDir(moduleDir)) {
+                    continue;
+                }
+                String artifactId = readArtifactId(pom);
+                if (artifactId == null) {
+                    continue;
+                }
+                File classes = moduleDir.resolve("target/classes").toFile();
+                if (classes.isDirectory()) {
+                    outputs.put(artifactId, classes);
+                }
+            }
+        } catch (IOException e) {
+            getLog().debug("Workspace scan failed: " + e.getMessage());
+        }
+        return outputs;
+    }
+
+    /**
+     * Walks up from the given directory to the topmost ancestor that contains
+     * a {@code pom.xml}, i.e. the aggregator root of the multi-module project.
+     */
+    private Path findProjectRoot(Path start) {
+        Path current = start;
+        Path parent = current.getParent();
+        while (parent != null && Files.isRegularFile(parent.resolve("pom.xml"))) {
+            current = parent;
+            parent = current.getParent();
+        }
+        return current;
+    }
+
+    private boolean isExcludedDir(Path dir) {
+        for (Path part : dir) {
+            String name = part.toString();
+            if (name.equals("target") || name.equals("build") || name.equals(".git")
+                    || name.equals("node_modules")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String readArtifactId(Path pom) {
+        try {
+            String content = Files.readString(pom);
+            // artifactId declared directly in this pom (not the parent one):
+            // take the first occurrence that is not inside a <parent> block.
+            java.util.regex.Matcher matcher = java.util.regex.Pattern
+                    .compile("<artifactId>([^<]+)</artifactId>")
+                    .matcher(content);
+            int parentStart = content.indexOf("<parent>");
+            int parentEnd = parentStart >= 0 ? content.indexOf("</parent>") : -1;
+            while (matcher.find()) {
+                int pos = matcher.start();
+                if (parentStart >= 0 && pos > parentStart && pos < parentEnd) {
+                    continue; // the parent's artifactId, not this module's own
+                }
+                return matcher.group(1);
+            }
+            return null;
+        } catch (IOException e) {
+            getLog().debug("Could not read " + pom + ": " + e.getMessage());
+            return null;
+        }
+    }
+
+    /**
      * Scans {@code target/classes} for a class declaring
-     * {@code public static void main(String[])}. The check is done by scanning
-     * class file bytes for the method name/descriptor constants, so no classes
-     * are loaded (no static initializer side effects).
+     * {@code public static void main(String[])}. Classes are linked without
+     * initialization (no static initializers run) and the method is verified
+     * via reflection, so classes that merely mention {@code "main"} in a
+     * string constant are not mistaken for entry points.
+     *
+     * @return the main class name, or {@code null} if this module has no
+     *         compiled output or contains no entry point
      */
     private String detectMainClass() throws MojoExecutionException {
         Path classesDir = new File(project.getBuild().getOutputDirectory()).toPath();
         if (!Files.isDirectory(classesDir)) {
-            throw new MojoExecutionException("Directory " + classesDir + " does not exist");
+            return null;
         }
 
         List<String> candidates = new ArrayList<>();
-        try (Stream<Path> paths = Files.walk(classesDir)) {
-            for (Path path : (Iterable<Path>) paths
-                    .filter(p -> p.toString().endsWith(".class"))::iterator) {
-                String className = className(classesDir.relativize(path));
-                if (className.contains("$") || className.endsWith("module-info")
-                        || className.endsWith("package-info")) {
-                    continue;
-                }
-                if (hasMainMethod(path)) {
-                    candidates.add(className);
+        try (java.net.URLClassLoader loader = new java.net.URLClassLoader(
+                new java.net.URL[] { classesDir.toUri().toURL() },
+                getClass().getClassLoader())) {
+            try (Stream<Path> paths = Files.walk(classesDir)) {
+                for (Path path : (Iterable<Path>) paths
+                        .filter(p -> p.toString().endsWith(".class"))::iterator) {
+                    String className = className(classesDir.relativize(path));
+                    if (className.contains("$") || className.endsWith("module-info")
+                            || className.endsWith("package-info")) {
+                        continue;
+                    }
+                    if (hasMainMethod(className, loader)) {
+                        candidates.add(className);
+                    }
                 }
             }
         } catch (IOException e) {
@@ -182,9 +301,7 @@ public class RunMojo extends AbstractMojo {
         }
 
         if (candidates.isEmpty()) {
-            throw new MojoExecutionException(
-                    "No main class found. Configure <mainClass> in the plugin configuration "
-                            + "or set -Djawisp.mainClass=...");
+            return null;
         }
         if (candidates.size() > 1) {
             Collections.sort(candidates);
@@ -195,12 +312,17 @@ public class RunMojo extends AbstractMojo {
         return candidates.get(0);
     }
 
-    private boolean hasMainMethod(Path classFile) {
+    private boolean hasMainMethod(String className, ClassLoader loader) {
         try {
-            String content = new String(Files.readAllBytes(classFile), StandardCharsets.ISO_8859_1);
-            return content.contains("main") && content.contains(MAIN_METHOD_DESCRIPTOR);
-        } catch (IOException e) {
-            getLog().debug("Could not scan " + classFile + ": " + e.getMessage());
+            // initialize = false: link only, no static initializers run
+            Class<?> clazz = Class.forName(className, false, loader);
+            Method main = clazz.getMethod(MAIN_METHOD_NAME, String[].class);
+            return java.lang.reflect.Modifier.isPublic(main.getModifiers())
+                    && java.lang.reflect.Modifier.isStatic(main.getModifiers());
+        } catch (ClassNotFoundException | NoSuchMethodException e) {
+            return false;
+        } catch (LinkageError | RuntimeException e) {
+            getLog().debug("Skipping " + className + " while scanning for main method: " + e);
             return false;
         }
     }

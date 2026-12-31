@@ -69,7 +69,8 @@ final class SourceWatcher implements AutoCloseable {
     void watch() {
         try {
             watcher = FileSystems.getDefault().newWatchService();
-            Path projectRoot = Paths.get(System.getProperty("user.dir")).toRealPath();
+            Path workDir = Paths.get(System.getProperty("user.dir")).toRealPath();
+            Path projectRoot = findProjectRoot(workDir);
 
             List<Path> srcDirs = findAllSrcDirs(projectRoot);
             for (Path srcDir : srcDirs) {
@@ -77,7 +78,6 @@ final class SourceWatcher implements AutoCloseable {
                     srcMainDirs.add(srcDir);
                 }
             }
-            log.debug("Watching {} source directories for changes", srcDirs.size());
 
             for (Path srcDir : srcDirs) {
                 registerRecursiveWatcher(srcDir);
@@ -102,6 +102,24 @@ final class SourceWatcher implements AutoCloseable {
     }
 
     /**
+     * Walks up from the working directory to the highest ancestor that still
+     * contains a {@code pom.xml}, i.e. the multi-module project root. Falls
+     * back to the working directory itself when no such ancestor exists.
+     *
+     * @param start the working directory
+     * @return the project root directory
+     */
+    static Path findProjectRoot(Path start) {
+        Path root = start;
+        Path parent = root.getParent();
+        while (parent != null && Files.isRegularFile(parent.resolve("pom.xml"))) {
+            root = parent;
+            parent = root.getParent();
+        }
+        return root;
+    }
+
+    /**
      * Recursively finds all directories named {@code src/main} or
      * {@code src/test} under the project root.
      *
@@ -115,6 +133,9 @@ final class SourceWatcher implements AutoCloseable {
             @Override
             public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs)
                     throws IOException {
+                if (isBuildDir(dir)) {
+                    return FileVisitResult.SKIP_SUBTREE;
+                }
                 if (isSrcMainDir(dir) || isSrcTestDir(dir)) {
                     srcDirs.add(dir.toRealPath());
                     log.debug("Found source directory: {}", dir);
@@ -123,6 +144,16 @@ final class SourceWatcher implements AutoCloseable {
             }
         });
         return srcDirs;
+    }
+
+    /**
+     * Checks whether the directory is a build output or VCS directory that
+     * should be skipped while scanning for sources.
+     */
+    private static boolean isBuildDir(Path dir) {
+        String name = dir.getFileName() != null ? dir.getFileName().toString() : "";
+        return name.equals("target") || name.equals("build")
+                || name.equals(".git") || name.equals("node_modules");
     }
 
     /**
