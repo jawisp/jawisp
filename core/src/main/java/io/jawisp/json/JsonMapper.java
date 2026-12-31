@@ -17,6 +17,13 @@ import io.jawisp.plugin.Plugin;
 public interface JsonMapper extends Plugin<JacksonJsonMapper> {
 
     /**
+     * Name of the default JSON plugin (resolved via ServiceLoader as
+     * {@code Plugin.create(DEFAULT_JSON_PLUGIN)}), used when no other
+     * mapper is configured.
+     */
+    String DEFAULT_JSON_PLUGIN = "jackson";
+
+    /**
      * Gets the JsonMapper instance.
      * By default, returns the current instance.
      *

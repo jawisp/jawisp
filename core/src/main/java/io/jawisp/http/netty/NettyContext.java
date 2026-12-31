@@ -253,7 +253,7 @@ public class NettyContext implements Context {
     @Override
     public JsonMapper jsonMapper() {
         if (jsonMapper == null) {
-            jsonMapper = Plugin.create("jackson");
+            jsonMapper = Plugin.create(JsonMapper.DEFAULT_JSON_PLUGIN);
         }
         return jsonMapper;
     }

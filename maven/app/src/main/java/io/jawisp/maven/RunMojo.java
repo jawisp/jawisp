@@ -31,10 +31,11 @@ import org.apache.maven.project.MavenProject;
  *
  * <p>Workspace awareness: when the application belongs to a multi-module
  * project, dependencies that are sibling modules of the same reactor are
- * taken from their freshly compiled {@code target/classes} directories
- * instead of the (possibly stale) jars in the local repository, so local
- * changes to e.g. the framework modules are reflected without installing
- * them first.</p>
+ * taken from their {@code target/classes} directories instead of the
+ * (possibly stale) jars in the local repository. Sibling modules whose
+ * sources are newer than their compiled output are recompiled automatically
+ * before the application starts, so local changes to e.g. the framework
+ * modules are always reflected without installing them first.</p>
  *
  * <p>Modules without a main class (libraries, aggregators) are skipped, so
  * the goal can safely be applied to a whole reactor.</p>
@@ -75,6 +76,9 @@ public class RunMojo extends AbstractMojo {
 
     @Parameter(defaultValue = "${project}", required = true, readonly = true)
     private MavenProject project;
+
+    @Parameter(defaultValue = "${maven.home}", readonly = true)
+    private String mavenHome;
 
     @Override
     public void execute() throws MojoExecutionException {
@@ -164,6 +168,8 @@ public class RunMojo extends AbstractMojo {
 
         Map<String, File> workspaceOutputs = findWorkspaceOutputs();
 
+        recompileStaleWorkspaceModules(workspaceOutputs);
+
         if (project.getArtifacts() != null) {
             for (var artifact : project.getArtifacts()) {
                 File workspaceOutput = workspaceOutputs.get(artifact.getArtifactId());
@@ -178,6 +184,106 @@ public class RunMojo extends AbstractMojo {
         }
 
         return String.join(File.pathSeparator, entries);
+    }
+
+    /**
+     * Recompiles workspace (sibling) modules whose sources are newer than
+     * their compiled output, so that the application always runs against
+     * the current source code instead of stale {@code target/classes}.
+     *
+     * @param workspaceOutputs artifactId -&gt; {@code target/classes} map
+     * @throws MojoExecutionException if recompilation fails
+     */
+    private void recompileStaleWorkspaceModules(Map<String, File> workspaceOutputs) throws MojoExecutionException {
+        Path root = findProjectRoot(project.getBasedir().toPath());
+        if (root == null) {
+            return;
+        }
+        List<String> stale = new ArrayList<>();
+        for (var entry : workspaceOutputs.entrySet()) {
+            Path moduleDir = entry.getValue().getParentFile().getParentFile().toPath();
+            if (isStale(moduleDir)) {
+                stale.add(entry.getKey());
+            }
+        }
+        if (stale.isEmpty()) {
+            return;
+        }
+        getLog().info("Workspace module(s) out of date, recompiling: " + String.join(", ", stale));
+
+        List<String> command = new ArrayList<>();
+        command.add(mavenExecutable());
+        command.add("-q");
+        command.add("compile");
+        for (String artifactId : stale) {
+            command.add("-pl");
+            command.add(":" + artifactId);
+        }
+        command.add("-am");
+        try {
+            Process process = new ProcessBuilder(command)
+                    .directory(root.toFile())
+                    .inheritIO()
+                    .start();
+            int exitCode = process.waitFor();
+            if (exitCode != 0) {
+                throw new MojoExecutionException(
+                        "Recompiling stale workspace module(s) failed with exit code " + exitCode);
+            }
+        } catch (IOException e) {
+            throw new MojoExecutionException("Failed to recompile workspace module(s): " + e.getMessage(), e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new MojoExecutionException("Recompilation interrupted", e);
+        }
+    }
+
+    /**
+     * Checks whether any file below {@code src/main} of the module is newer
+     * than the newest file in its {@code target/classes} output directory.
+     *
+     * @param moduleDir the module directory
+     * @return true if the module output is missing or older than its sources
+     */
+    private boolean isStale(Path moduleDir) {
+        Path src = moduleDir.resolve("src").resolve("main");
+        if (!Files.isDirectory(src)) {
+            return false;
+        }
+        long newestClass = newestMtime(moduleDir.resolve("target").resolve("classes"));
+        try (Stream<Path> paths = Files.walk(src)) {
+            return paths.filter(Files::isRegularFile)
+                    .anyMatch(p -> lastModified(p) > newestClass);
+        } catch (IOException e) {
+            getLog().debug("Staleness check failed for " + moduleDir + ": " + e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Returns the newest last-modified timestamp below the given directory,
+     * or 0 if the directory does not exist or cannot be read.
+     */
+    private long newestMtime(Path dir) {
+        if (!Files.isDirectory(dir)) {
+            return 0;
+        }
+        try (Stream<Path> paths = Files.walk(dir)) {
+            return paths.filter(Files::isRegularFile)
+                    .mapToLong(RunMojo::lastModified)
+                    .max()
+                    .orElse(0);
+        } catch (IOException e) {
+            return 0;
+        }
+    }
+
+    private static long lastModified(Path path) {
+        try {
+            return Files.getLastModifiedTime(path).toMillis();
+        } catch (IOException e) {
+            return 0;
+        }
     }
 
     /**
@@ -337,5 +443,21 @@ public class RunMojo extends AbstractMojo {
     private String javaExecutable() {
         String separator = File.separator;
         return System.getProperty("java.home") + separator + "bin" + separator + "java";
+    }
+
+    /**
+     * Resolves the Maven executable: prefers {@code ${maven.home}/bin/mvn}
+     * (or {@code mvn.cmd} on Windows) and falls back to {@code mvn} on PATH.
+     */
+    private String mavenExecutable() {
+        String script = System.getProperty("os.name", "").toLowerCase().contains("windows")
+                ? "mvn.cmd" : "mvn";
+        if (mavenHome != null && !mavenHome.isBlank()) {
+            File candidate = new File(mavenHome, "bin" + File.separator + script);
+            if (candidate.isFile()) {
+                return candidate.getAbsolutePath();
+            }
+        }
+        return script;
     }
 }

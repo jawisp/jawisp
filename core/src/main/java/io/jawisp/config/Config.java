@@ -7,6 +7,9 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import io.jawisp.config.cors.CorsSettings;
 import io.jawisp.config.cors.CorsSettingsBuilder;
 import io.jawisp.http.Route;
@@ -23,6 +26,8 @@ import io.jawisp.template.TemplateEngine;
  * @since 1.0.0
  */
 public class Config {
+
+    private static final Logger log = LoggerFactory.getLogger(Config.class);
 
     /**
      * The server port.
@@ -184,6 +189,10 @@ public class Config {
                     .orElse(null);
             if (engineName != null) {
                 templateEngine = Plugin.create(engineName);
+                log.info("Template engine registered: {} ({})", engineName,
+                        templateEngine.getClass().getSimpleName());
+                // log.info("Template engine registered: {} ({})", engineName,
+                //         templateEngine.getClass().getSimpleName());
             }
         }
         return templateEngine;

@@ -1,10 +1,8 @@
 package io.jawisp;
 
 import java.lang.reflect.Method;
-import java.util.ServiceLoader;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,7 +11,6 @@ import io.jawisp.config.Config;
 import io.jawisp.config.PropertyReader;
 import io.jawisp.http.HttpServer;
 import io.jawisp.http.netty.NettyServer;
-import io.jawisp.plugin.PluginFactory;
 
 /**
  * The Jawisp class is the main entry point for the JAWISP application.
@@ -42,44 +39,12 @@ public class Jawisp {
 
         log.info("JAWISP v1.0.28 starting ...");
 
-        // Plugin logging - all usable plugin factories registered via ServiceLoader
-        var pluginNames = ServiceLoader.load(PluginFactory.class).stream()
-                .map(Jawisp::getUsableFactoryName)
-                .filter(java.util.Objects::nonNull)
-                .distinct()
-                .sorted()
-                .collect(Collectors.joining(", "));
-        if (!pluginNames.isEmpty()) {
-            log.info("Plugins: {}", pluginNames);
-        }
-
         // Routes logging
         var index = new java.util.concurrent.atomic.AtomicInteger(1);
         config.getRoutes().forEach(route -> log.info("Route[{}]: {} {}", index.getAndIncrement(),
                 route.getMethod().name(), route.getPath()));
 
         this.server = new NettyServer(config);
-    }
-
-    /**
-     * Returns the name of the plugin factory if the plugin is usable, i.e.
-     * the factory class can be loaded and is able to create a plugin
-     * instance (its underlying library is on the classpath). Returns
-     * <code>null</code> otherwise.
-     *
-     * @param provider the ServiceLoader provider of the plugin factory
-     * @return the plugin factory name, or null if the plugin is not usable
-     */
-    @SuppressWarnings("rawtypes")
-    private static String getUsableFactoryName(ServiceLoader.Provider<PluginFactory> provider) {
-        try {
-            PluginFactory<?> factory = provider.get();
-            factory.create(); // fails if the plugin library is missing from the classpath
-            return factory.getName();
-        } catch (Throwable t) {
-            log.debug("Plugin '{}' is registered but not usable: {}", provider.type().getName(), t.getMessage());
-            return null;
-        }
     }
 
     /**
