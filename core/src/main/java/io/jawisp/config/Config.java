@@ -35,6 +35,15 @@ public class Config {
     private int port;
 
     /**
+     * Whether the port was set explicitly via {@link #port(int)}. An explicit
+     * programmatic value takes precedence over the value from the property
+     * file (e.g. {@code jawisp.config.server.port}), so that code such as
+     * {@code .port(0)} for a random ephemeral port in tests is not silently
+     * overridden by configuration meant for deployment.
+     */
+    private boolean portExplicitlySet = false;
+
+    /**
      * The context path of the application.
      */
     private String contextPath;
@@ -98,6 +107,7 @@ public class Config {
      */
     public Config port(int port) {
         this.port = port;
+        this.portExplicitlySet = true;
         return this;
     }
 
@@ -107,6 +117,9 @@ public class Config {
      * @return the server port
      */
     public int port() {
+        if (portExplicitlySet) {
+            return port;
+        }
         return reader.get()
                 .get(PropertyReader.CONFIG_SERVER_PORT)
                 .asInt()

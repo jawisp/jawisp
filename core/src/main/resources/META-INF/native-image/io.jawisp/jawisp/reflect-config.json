@@ -1,0 +1,6 @@
+[
+  {
+    "name": "io.jawisp.http.netty.ServerHandler",
+    "queryAllPublicMethods": true
+  }
+]
